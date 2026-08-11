@@ -271,11 +271,48 @@ stress/displacement results. Only when the model and FEM setup are actually appr
 
 ## Direct tools vs. execute_code
 
-Decision rule: use the direct object tools (`create_object` / `edit_object` / `get_object`) for
-a single, simple, well-defined change to one object; use `execute_code` once the task needs
+Decision rule: use `execute_code` once the task needs
 multiple coupled steps, expression/parameter-driven construction, sketch geometry, or reading
 back computed values inside the same script. When in doubt and the change is more than one
 property on one object, prefer `execute_code`.
 
 For ready-to-use code snippets, see `freecad-recipes.md`. For a full worked example that chains
 both tool styles end to end, see `../workflows/golden-path-simple-part.md`.
+
+
+## Parametric PartDesign execution
+
+When the task requires a parametric mechanical part, `execute_code` should
+prefer a complete deterministic PartDesign feature sequence:
+
+    Body
+      ↓
+    Sketch
+      ↓
+    Pad
+      ↓
+    Sketch
+      ↓
+    Pocket
+
+Use canonical code from:
+
+    references/partdesign-python.md
+
+Do not discover the FreeCAD API by trial and error if a canonical recipe
+exists.
+
+If an API call fails:
+
+    error
+      ↓
+    diagnose
+      ↓
+    clean failed objects
+      ↓
+    retry
+
+Do not create additional Bodies as recovery attempts.
+
+Do not flatten the model into `Part::Feature` or manually assigned `Shape`
+when the requested result is parametric.
