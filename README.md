@@ -1,5 +1,13 @@
 # FreeCAD Project — Pi Agent + FreeCAD MCP
 
+# Installation
+### Pi
+Install freecad-engineer as a Pi package from this repository:
+
+```bash
+pi install git:github.com/dhamanxx/freecad-engineer
+```
+
 ## 1. Goal
 
 Build a robust local AI-assisted CAD/CAM workflow where Pi Agent can operate FreeCAD through MCP and follow engineering best practices.
