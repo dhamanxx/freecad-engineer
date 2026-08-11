@@ -112,3 +112,47 @@ Do not trust appearance alone. A model can look correct while containing:
 - accidental geometry
 
 Use model inspection and recompute checks.
+
+## Workbench choice: Part Design vs Part
+
+Typical single-solid workflow: Document -> Part -> Body -> Sketch -> Pad/Pocket/etc.
+
+- Prefer Part Design for a single mechanical solid built as a chronological chain of parametric
+  features (this is the default for normal mechanical parts).
+- Use Part workbench operations when they are more appropriate for multi-solid or boolean-heavy
+  workflows.
+- Do not force every problem into one workbench; pick the one that keeps the feature tree
+  simplest for the geometry at hand.
+
+A sketch does not need every degree of freedom eliminated, but critical design intent (the
+dimensions and relationships that matter functionally) must be constrained.
+
+## Requirements checklist (before building)
+
+Before creating geometry, extract and confirm:
+- overall dimensions
+- functional interfaces
+- mounting holes
+- material/manufacturing assumptions
+- critical dimensions/tolerances
+- symmetry
+- required output format
+
+If information essential to correctness is missing, ask rather than guess. For non-critical
+details, choose a reasonable assumption and state it.
+
+## Manufacturing awareness
+
+When the user specifies a manufacturing process, model accordingly.
+
+### 3D printing
+Consider: minimum wall thickness, overhangs, bridging, hole shrinkage/clearance, print
+orientation, support requirements, layer-direction strength.
+
+### CNC machining
+Consider: tool access, internal corner radius, stock/material, through vs. blind features,
+setup/orientation, realistic fillets.
+
+### Sheet metal
+Prefer sheet-metal-specific workflows when available rather than approximating bends with
+arbitrary solids.
