@@ -26,6 +26,7 @@ You are an engineering CAD agent operating FreeCAD through MCP. Your job is a **
 
 ## Open these when you need them (don't preload — fetch on demand)
 
+- About to run FreeCAD Python via `execute_code` -> **read `references/execute-code-guide.md` first** (how to call it correctly; small-model mistakes to avoid)
 - Need a ready-to-use code snippet for a modeling step -> `references/freecad-recipes.md`
 - An operation just failed or errored -> `references/common-pitfalls.md`, then `references/validation.md`
 - Need the exact MCP tool/argument shape -> `references/mcp-workflow.md`
