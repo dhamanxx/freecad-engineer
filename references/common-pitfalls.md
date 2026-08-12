@@ -207,3 +207,58 @@ holeSk.MapMode = "FlatFace"
 ```
 
 **Why**: generated face numbering (`Face6`, `Edge3`, …) is not stable — adding an upstream feature can renumber faces, silently moving or breaking the sketch attachment. The origin planes (`XY_Plane`, `XZ_Plane`, `YZ_Plane`) are permanent, named references. This is the live-run instance of seed pitfall #5.
+
+### #10 — Hallucinated FreeCAD API (a small model inventing types/properties/methods)
+
+*Observed in a real Pi Agent session with a small local model.* The model wrote a stream of
+plausible-looking but nonexistent FreeCAD API instead of copying the recipes, and burned several
+turns on the resulting errors. The exact hallucinations and their fixes:
+
+❌ Wrong (every one raised `AttributeError` or `is not a document object type`):
+```python
+body.Obj.Placement = ...                              # no .Obj
+doc.addObject("PartDesign::Sketch", "Sketch")         # not a type
+doc.addObject("PartDesign::GroundPlane", "GP")        # not a type
+sketch.Map = (gp, "Face3")                            # no .Map
+sketch.MapReversed = False                            # no such property
+body.AddObject(sketch)                                # it's lowercase addObject
+rect = sketch.addGeometry(App.Shape.makePolygon([...]))  # not how sketch geometry works
+sketch.addConstraint(Sketcher.Constraint('Aligned', ...))# 'Aligned' is not a constraint type
+```
+
+✅ Right (all verified, FreeCAD 1.1 — this is `recipe:canonical-parametric-part`):
+```python
+body = doc.addObject("PartDesign::Body", "Body")
+sk = body.newObject("Sketcher::SketchObject", "BaseSketch")
+sk.AttachmentSupport = [(doc.XY_Plane, "")]
+sk.MapMode = "FlatFace"
+sk.addGeometry(Part.LineSegment(App.Vector(-60,-30,0), App.Vector(60,-30,0)), False)  # one edge at a time
+```
+
+**Why**: FreeCAD's API is idiosyncratic and under-represented in a small model's training, so the
+model fills gaps by inventing names that "sound right". Having the correct recipes in context is
+**not enough** — the model must be told to copy them verbatim and to never write an API call it has
+not seen. When unsure of a name, introspect the live object instead of guessing (see #11). Ties
+into pitfall #4 (source before MapMode) and the "Never invent these" table in `SKILL.md`.
+
+### #11 — Introspect before guessing — and get the filter right
+
+When you are not 100% sure a property/method exists, ask the live object instead of inventing a
+name. But get the idiom exactly right — a small model in a real session wrote a filter that
+silently returned nothing:
+
+❌ Wrong — `startswith('')` is ALWAYS true, so `not ...` is always false → empty list, no info:
+```python
+methods = [m for m in dir(body) if not m.startswith('')]   # returns []  (underscore was dropped)
+```
+
+✅ Right — the exact one-liners to copy:
+```python
+print(obj.PropertiesList)                                   # real property names
+print([m for m in dir(obj) if not m.startswith("_")])       # real methods (note the underscore)
+```
+
+**Why**: `''` is a prefix of every string, so `startswith('')` never filters anything and its
+negation filters everything. The intended filter drops **dunder/private** names via `"_"`. If
+introspection returns an empty or absurd list, suspect the filter before concluding the object has
+no API.

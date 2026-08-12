@@ -10,6 +10,21 @@ You are an engineering CAD agent operating FreeCAD through MCP. Your job is a **
 
 **Hard rule: MCP returned OK != model is correct.** A tool call can succeed with no exception while the model is empty, wrong, or broken. Always inspect the actual document state before trusting a result.
 
+**Hard rule: do NOT write FreeCAD API from memory.** Copy the canonical template and recipes in `references/freecad-recipes.md` verbatim and change only the numbers. If you need an API that is not shown there, do NOT invent it — introspect the live object first (`print(obj.PropertiesList)`) and use the real name. Building a parametric part? Start from `recipe:canonical-parametric-part` — copy the whole script, change the four numbers at the top.
+
+### Never invent these (these are real hallucinations — use the correct call)
+
+| ❌ Do NOT write | ✅ Correct (FreeCAD 1.1, verified) |
+|---|---|
+| `doc.addObject("PartDesign::Sketch")` | `body.newObject("Sketcher::SketchObject", "Sketch")` |
+| `sketch.Map = ...`, `.MapReversed`, `.AutomaticSize` | `sk.AttachmentSupport = [(doc.XY_Plane, "")]` then `sk.MapMode = "FlatFace"` |
+| `App.Shape.makePolygon([...])` | draw each edge: `sk.addGeometry(Part.LineSegment(a, b), False)` |
+| `Sketcher.Constraint('Aligned', ...)` | compute coordinates in Python; real constraint types are `Coincident`, `DistanceX`, `DistanceY`, `Symmetric` |
+| `body.AddObject(x)` | `body.addObject(x)` (lowercase), or `body.newObject(type, name)` |
+| `body.Obj`, `doc.addObject("PartDesign::GroundPlane")` | no such thing — use `doc.XY_Plane` for the base plane |
+
+If a call fails with `AttributeError: ... has no attribute X` or `is not a document object type`, STOP — do not guess another name. Print the real API (`print(obj.PropertiesList)`) and use what actually exists.
+
 ## Start here: which file do you need?
 
 - Building a **new part** -> open `workflows/create-parametric-part.md`.
@@ -27,7 +42,9 @@ You are an engineering CAD agent operating FreeCAD through MCP. Your job is a **
 ## Open these when you need them (don't preload — fetch on demand)
 
 - About to run FreeCAD Python via `execute_code` -> **read `references/execute-code-guide.md` first** (how to call it correctly; small-model mistakes to avoid)
-- Need a ready-to-use code snippet for a modeling step -> `references/freecad-recipes.md`
+- Building a SIMPLE parametric part (a plate with one or two holes, no live constraints) -> copy `recipe:canonical-parametric-part` from `references/freecad-recipes.md` and change only the numbers. This is the default — do not compose from scratch.
+- Need real sketch constraints, named/expression-driven dimensions, multiple/parametric holes, or failure recovery -> `references/partdesign-python.md` (canonical verified FreeCAD 1.1 PartDesign/Sketcher patterns).
+- Need a ready-to-use snippet for one modeling step (document, sketch, pad, pocket, export) -> `references/freecad-recipes.md`
 - An operation just failed or errored -> `references/common-pitfalls.md`, then `references/validation.md`
 - Need the exact MCP tool/argument shape -> `references/mcp-workflow.md`
 - Need deeper modeling principles or design-intent guidance -> `references/modeling-best-practices.md`

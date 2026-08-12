@@ -110,12 +110,21 @@ print("volume:", round(body.Shape.Volume, 3))
 If the very first step of a task needs a document, create it instead of fetching:
 `doc = App.newDocument("Part1")` (see `recipe:new-document-body` in `freecad-recipes.md`).
 
-## When a call fails
+## When a call fails — introspect, do not guess
 
 Read the returned error message. It names the real problem (wrong property, missing object,
 bad reference). Fix that specific thing — **do not invent a different API name and retry blindly.**
-If you are unsure of a property name, call `get_object` on the object (or `print(obj.PropertiesList)`)
-to see the real properties before guessing.
+`AttributeError: ... has no attribute X` and `is not a document object type` both mean the same
+thing: the name you used does not exist. Ask the live object what DOES exist:
+
+```python
+print(obj.PropertiesList)                              # real property names
+print([m for m in dir(obj) if not m.startswith("_")])  # real methods
+```
+
+Note the underscore: `startswith("_")` drops private/dunder names. Do **not** write
+`startswith('')` — the empty string is a prefix of everything, so that filter returns an empty
+list and tells you nothing.
 
 ## Quick checklist before you send an `execute_code` call
 

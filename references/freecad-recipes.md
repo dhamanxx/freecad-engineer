@@ -23,6 +23,97 @@ Scope: this cookbook covers only Part Design solid modeling (document, sketch, p
 
 ---
 
+## `recipe:canonical-parametric-part`  ← START HERE for a simple parametric part
+
+**What it does**
+One self-contained script that builds a complete parametric plate with a centered through hole,
+driven by a spreadsheet. **Copy the whole thing and change only the four numbers at the top.**
+Do not compose your own version from the smaller recipes unless this one does not fit — the
+smaller recipes below exist for building non-plate shapes, not for re-deriving this.
+
+**Code** (verified end to end 2026-08-11, FreeCAD 1.1: for L=120,W=60,T=10,HOLE=20 → volume 68858.407, bbox 120×60×10)
+```python
+import FreeCAD as App, Part
+
+# ---- PARAMETERS: change ONLY these numbers ----
+DOC  = "Holder"
+L    = 120.0   # length  (X)
+W    = 60.0    # width   (Y)
+T    = 10.0    # thickness (Z)
+HOLE = 20.0    # hole diameter
+# ------------------------------------------------
+
+# start clean: if the document already exists, close it, then make a fresh one
+if DOC in [d.Name for d in App.listDocuments().values()]:
+    App.closeDocument(DOC)
+doc = App.newDocument(DOC)
+
+body = doc.addObject("PartDesign::Body", "Body")
+doc.recompute()
+
+# spreadsheet parameters (editable in the FreeCAD GUI)
+sheet = doc.addObject("Spreadsheet::Sheet", "Parameters")
+for cell,(alias,val) in {"B1":("length",L),"B2":("width",W),"B3":("thickness",T),"B4":("hole_d",HOLE)}.items():
+    sheet.set(cell, str(val)); sheet.setAlias(cell, alias)
+doc.recompute()
+
+# base sketch on XY plane; rectangle centered on origin (coords computed from params)
+sk = body.newObject("Sketcher::SketchObject", "BaseSketch")
+sk.AttachmentSupport = [(doc.XY_Plane, "")]
+sk.MapMode = "FlatFace"
+hx, hy = L/2.0, W/2.0
+sk.addGeometry(Part.LineSegment(App.Vector(-hx,-hy,0), App.Vector(hx,-hy,0)), False)
+sk.addGeometry(Part.LineSegment(App.Vector(hx,-hy,0),  App.Vector(hx, hy,0)), False)
+sk.addGeometry(Part.LineSegment(App.Vector(hx, hy,0),  App.Vector(-hx,hy,0)), False)
+sk.addGeometry(Part.LineSegment(App.Vector(-hx,hy,0),  App.Vector(-hx,-hy,0)),False)
+doc.recompute()
+
+# pad; thickness driven live by the spreadsheet
+pad = body.newObject("PartDesign::Pad", "BasePad")
+pad.Profile = sk
+pad.setExpression("Length", "Parameters.thickness")
+doc.recompute()
+
+# hole sketch on base plane; circle centered (radius from params)
+hsk = body.newObject("Sketcher::SketchObject", "HoleSketch")
+hsk.AttachmentSupport = [(doc.XY_Plane, "")]
+hsk.MapMode = "FlatFace"
+hsk.addGeometry(Part.Circle(App.Vector(0,0,0), App.Vector(0,0,1), HOLE/2.0), False)
+doc.recompute()
+
+# through-hole pocket; Reversed so the cut goes INTO the pad
+pk = body.newObject("PartDesign::Pocket", "Hole")
+pk.Profile = hsk
+pk.Type = "ThroughAll"
+pk.Reversed = True
+doc.recompute()
+
+# verify by printing real state (never assume from success)
+print("errors :", [o.Name for o in doc.Objects if o.State and "Error" in o.State])
+print("invalid:", [o.Name for o in doc.Objects if hasattr(o,"isValid") and not o.isValid()])
+print("volume :", round(body.Shape.Volume,3))
+bb = body.Shape.BoundBox
+print("bbox   :", round(bb.XLength,2), round(bb.YLength,2), round(bb.ZLength,2))
+```
+
+**How to verify**
+- `errors` and `invalid` both print as empty lists `[]`.
+- `volume` ≈ `L*W*T - pi*(HOLE/2)**2*T`.
+- `bbox` equals your `L W T`.
+
+**Note**
+Geometry is drawn at coordinates computed from the parameters in Python — this deliberately
+avoids the sketch-constraint API (`addConstraint` with geometry indices), which is where small
+models hallucinate. To change dimensions, edit the numbers and re-run the whole script. `pad`
+thickness is additionally bound live to the spreadsheet as a demonstration of the expression
+mechanism.
+
+Need real sketch constraints, named/expression-driven dimensions, multiple or parametric hole
+positions, or failure recovery? This template does not cover those — use
+`partdesign-python.md` (the canonical, verified FreeCAD 1.1 patterns for constraint-driven work).
+
+---
+
 ## `recipe:new-document-body`
 
 **What it does**
@@ -104,7 +195,11 @@ Centralizes a dimension in a `Spreadsheet::Sheet` object and references it from 
 
 **Code**
 ```python
-sheet = doc.addObject("Spreadsheet::Sheet", "Parameters")
+# get-or-create: reuse the Parameters sheet if it exists, so re-running does
+# not create Parameters001 (doc.getObject returns None when absent)
+sheet = doc.getObject("Parameters")
+if sheet is None or sheet.TypeId != "Spreadsheet::Sheet":
+    sheet = doc.addObject("Spreadsheet::Sheet", "Parameters")
 sheet.set("A1", "length")
 sheet.set("B1", "80")
 sheet.setAlias("B1", "length")

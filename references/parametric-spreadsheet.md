@@ -35,11 +35,16 @@ Use aliases:
 
 ## Create spreadsheet
 
+Use a get-or-create guard so re-running the script reuses the existing sheet
+instead of creating `Parameters001`, `Parameters002`, ... (verified FreeCAD 1.1:
+`doc.getObject(name)` returns `None` when it does not exist; re-setting a value or
+alias on an existing cell is safe).
+
 ```python
-sheet = doc.addObject(
-    "Spreadsheet::Sheet",
-    "Parameters"
-)
+# get-or-create: reuse the Parameters sheet if it already exists
+sheet = doc.getObject("Parameters")
+if sheet is None or sheet.TypeId != "Spreadsheet::Sheet":
+    sheet = doc.addObject("Spreadsheet::Sheet", "Parameters")
 
 sheet.Label = "Parameters"
 

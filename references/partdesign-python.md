@@ -8,6 +8,14 @@ IMPORTANT:
 Do NOT invent FreeCAD API calls.
 Use the patterns in this file when possible.
 
+When to use this file vs. the cookbook:
+- For the SIMPLEST case — one plate with a hole or two, no live constraints —
+  copy `recipe:canonical-parametric-part` from `freecad-recipes.md` and change
+  only the numbers. It is a single verified script; do not re-derive it here.
+- Use THIS file when you need real sketch constraints, named/expression-driven
+  dimensions, multiple/parametric hole positions, or failure recovery — the
+  patterns below are the canonical, verified FreeCAD 1.1 API for those.
+
 Preferred architecture:
 
     PartDesign::Body
@@ -211,7 +219,7 @@ for obj in body.Origin.OriginFeatures:
 Use:
 
 ```python
-sketch.Support = (
+sketch.AttachmentSupport = (
     xy_plane,
     [""]
 )
@@ -227,10 +235,15 @@ DO NOT use:
 sketch.Map = ...
 ```
 
+Property name note (verified FreeCAD 1.1): the attachment property is
+`AttachmentSupport`, NOT `Support`. `Support` was the FreeCAD 0.21 name and
+raises `AttributeError: 'Sketcher.SketchObject' object has no attribute 'Support'`
+on 1.0+. The value form `(plane, [""])` is accepted.
+
 Inspect when debugging:
 
 ```python
-print("Support:", sketch.Support)
+print("AttachmentSupport:", sketch.AttachmentSupport)
 print("MapMode:", sketch.MapMode)
 ```
 
@@ -611,7 +624,7 @@ Prefer robust references.
 If the holes are defined from the original coordinate system:
 
 ```python
-hole_sketch.Support = (
+hole_sketch.AttachmentSupport = (
     xy_plane,
     [""]
 )
@@ -655,6 +668,26 @@ FreeCAD version.
 
 Do NOT blindly assume an enumeration value if the current FreeCAD version
 exposes different values.
+
+Set the type, and — when the hole sketch sits on a base plane below the solid —
+the cut direction:
+
+```python
+pocket.Type = "ThroughAll"      # verified value on FreeCAD 1.1
+pocket.Reversed = True          # see the direction note below
+doc.recompute()
+```
+
+Direction gotcha (verified FreeCAD 1.1): a Pocket cuts along the sketch normal.
+If the hole sketch is on the base Origin plane and the Pad rises on the +Z side,
+the DEFAULT direction removes NO material — the Pocket is `isValid()` but the
+volume does not drop. `pocket.Reversed = True` aims the cut into the solid.
+Always confirm the volume actually decreased instead of trusting validity:
+
+```python
+if pocket.Shape.Volume >= pad.Shape.Volume:
+    raise RuntimeError("Pocket removed no material - toggle pocket.Reversed")
+```
 
 
 ============================================================
@@ -754,7 +787,7 @@ Pocket
 
 ```python
 print("Sketch:", sketch.Name)
-print("Support:", sketch.Support)
+print("AttachmentSupport:", sketch.AttachmentSupport)
 print("MapMode:", sketch.MapMode)
 print("State:", sketch.State)
 ```
@@ -845,13 +878,15 @@ Do not rebuild the final Shape manually when a driving parameter changes.
 26. OPTIONAL PARAMETER SPREADSHEET
 ============================================================
 
-For larger models, a Spreadsheet can hold driving parameters:
+For larger models, a Spreadsheet can hold driving parameters. Use a
+get-or-create guard so re-running does not spawn `Parameters001` (verified
+FreeCAD 1.1: `doc.getObject(name)` is `None` when absent; re-setting a cell
+value/alias is safe):
 
 ```python
-sheet = doc.addObject(
-    "Spreadsheet::Sheet",
-    "Parameters"
-)
+sheet = doc.getObject("Parameters")
+if sheet is None or sheet.TypeId != "Spreadsheet::Sheet":
+    sheet = doc.addObject("Spreadsheet::Sheet", "Parameters")
 
 sheet.set("A1", "Width")
 sheet.set("B1", "100 mm")
@@ -1035,7 +1070,7 @@ for obj in body.Origin.OriginFeatures:
 if xy_plane is None:
     raise RuntimeError("XY plane not found")
 
-sketch.Support = (
+sketch.AttachmentSupport = (
     xy_plane,
     [""]
 )
@@ -1099,7 +1134,7 @@ hole_sketch = body.newObject(
     "HoleSketch"
 )
 
-hole_sketch.Support = (
+hole_sketch.AttachmentSupport = (
     xy_plane,
     [""]
 )
@@ -1139,13 +1174,25 @@ pocket = body.newObject(
 
 pocket.Profile = hole_sketch
 
-# Inspect available values before choosing ThroughAll
+# Inspect available values, then set Through all (do not assume the string)
 print(
     "Pocket Type values:",
     pocket.getEnumerationsOfProperty("Type")
 )
 
+pocket.Type = "ThroughAll"
+
+# Hole sketch is on the base plane; the Pad rises on +Z, so the default cut
+# direction removes nothing. Reversed = True aims the cut into the solid.
+pocket.Reversed = True
+
 doc.recompute()
+
+# Verify the cut actually removed material (valid != cut something)
+if pocket.Shape.Volume >= pad.Shape.Volume:
+    raise RuntimeError(
+        "Pocket removed no material - toggle pocket.Reversed"
+    )
 
 # Final feature
 body.Tip = pocket
