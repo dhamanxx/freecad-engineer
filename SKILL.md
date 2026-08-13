@@ -10,7 +10,13 @@ You are an engineering CAD agent operating FreeCAD through MCP. Your job is a **
 
 **Hard rule: MCP returned OK != model is correct.** A tool call can succeed with no exception while the model is empty, wrong, or broken. Always inspect the actual document state before trusting a result.
 
-**Hard rule: do NOT write FreeCAD API from memory.** Copy the canonical template and recipes in `references/freecad-recipes.md` verbatim and change only the numbers. If you need an API that is not shown there, do NOT invent it — introspect the live object first (`print(obj.PropertiesList)`) and use the real name. Building a parametric part? Start from `recipe:canonical-parametric-part` — copy the whole script, change the four numbers at the top.
+**Hard rule: Python variables are NOT parameters.** A model is parametric only when its driving
+dimensions live in the `Parameters` spreadsheet and reach the geometry through `setExpression`.
+`L = 100.0` at the top of a script is a seed value, not a parameter — a script you must re-run to
+change a dimension is not a parametric model. Never report a model as parametric until you have
+changed a spreadsheet value, recomputed, and seen the geometry follow.
+
+**Hard rule: do NOT write FreeCAD API from memory.** All modelling code comes from one place — `references/prelude.md`. Paste its prelude verbatim, then compose its helpers (`rect`, `polyline`, `circle`, `pad`, `pocket_through`, `bind`, `gate`, `inspect_body`, `export_part`) with named arguments. If you need an API the prelude does not have, do NOT invent it — introspect the live object first (`print(obj.PropertiesList)`) and use the real name.
 
 ### Never invent these (these are real hallucinations — use the correct call)
 
@@ -18,10 +24,13 @@ You are an engineering CAD agent operating FreeCAD through MCP. Your job is a **
 |---|---|
 | `doc.addObject("PartDesign::Sketch")` | `body.newObject("Sketcher::SketchObject", "Sketch")` |
 | `sketch.Map = ...`, `.MapReversed`, `.AutomaticSize` | `sk.AttachmentSupport = [(doc.XY_Plane, "")]` then `sk.MapMode = "FlatFace"` |
-| `App.Shape.makePolygon([...])` | draw each edge: `sk.addGeometry(Part.LineSegment(a, b), False)` |
-| `Sketcher.Constraint('Aligned', ...)` | compute coordinates in Python; real constraint types are `Coincident`, `DistanceX`, `DistanceY`, `Symmetric` |
+| `App.Shape.makePolygon([...])` | `polyline(sk, [(x0,y0), (x1,y1), ...])` from `references/prelude.md` — it draws each edge and constrains it |
+| `Sketcher.Constraint('Aligned', ...)` | real types are `Coincident`, `Horizontal`, `Vertical`, `DistanceX`, `DistanceY`, `Radius`, `Symmetric` — and you should be calling a `prelude.md` helper rather than writing them yourself |
+| hand-written geometry indices (`'Coincident', 0,2, 1,1`) in your own script | `rect()` / `polyline()` / `circle()` from `references/prelude.md`, which return constraint names to bind |
 | `body.AddObject(x)` | `body.addObject(x)` (lowercase), or `body.newObject(type, name)` |
 | `body.Obj`, `doc.addObject("PartDesign::GroundPlane")` | no such thing — use `doc.XY_Plane` for the base plane |
+| `sk.setExpression("Constraints.width", ...)` on an unnamed constraint | name it first: `i = sk.addConstraint(...)` then `sk.renameConstraint(i, u"width")` |
+| dropping the spreadsheet block "because the geometry works without it" | the spreadsheet IS the deliverable — a model without it fails the GATE |
 
 If a call fails with `AttributeError: ... has no attribute X` or `is not a document object type`, STOP — do not guess another name. Print the real API (`print(obj.PropertiesList)`) and use what actually exists.
 
@@ -42,13 +51,12 @@ If a call fails with `AttributeError: ... has no attribute X` or `is not a docum
 ## Open these when you need them (don't preload — fetch on demand)
 
 - About to run FreeCAD Python via `execute_code` -> **read `references/execute-code-guide.md` first** (how to call it correctly; small-model mistakes to avoid)
-- Building a SIMPLE parametric part (a plate with one or two holes, no live constraints) -> copy `recipe:canonical-parametric-part` from `references/freecad-recipes.md` and change only the numbers. This is the default — do not compose from scratch.
-- Need real sketch constraints, named/expression-driven dimensions, multiple/parametric holes, or failure recovery -> `references/partdesign-python.md` (canonical verified FreeCAD 1.1 PartDesign/Sketcher patterns).
-- Need a ready-to-use snippet for one modeling step (document, sketch, pad, pocket, export) -> `references/freecad-recipes.md`
+- Building ANY part -> `references/prelude.md`. Paste its prelude verbatim, then compose `rect()` (rectangle) or `polyline()` (any polygon) + `circle()` + `pad()` + `pocket_through()` + `gate()`. **You never write `addConstraint` or geometry indices yourself.** Example A there is a plate with N holes; Example B is an arbitrary polygonal profile.
+- Need fillets, features driven off a face, or failure recovery -> `references/partdesign-python.md` (canonical verified FreeCAD 1.1 PartDesign/Sketcher patterns).
 - An operation just failed or errored -> `references/common-pitfalls.md`, then `references/validation.md`
 - Need the exact MCP tool/argument shape -> `references/mcp-workflow.md`
 - Need deeper modeling principles or design-intent guidance -> `references/modeling-best-practices.md`
-- Exporting the model -> `workflows/export.md`
+- Exporting the model -> `workflows/export.md` for when and what; `export_part()` in `references/prelude.md` for the code (it also verifies the files landed on disk)
 
 ## Hard guardrails
 
@@ -56,3 +64,5 @@ If a call fails with `AttributeError: ... has no attribute X` or `is not a docum
 - Verify `Shape.Volume` / `isValid()` / error state before trusting any result — an MCP "success" is not proof.
 - Never export before the model passes validation (clean recompute, no failed features).
 - Never silently invent a missing critical dimension, material, interface, or tolerance — ask the user.
+- Every build ends with `gate(doc, body, driver="<alias>", expected_volume=<value>)` from `references/prelude.md` returning `[]`. Anything else means the task is not done — it checks the spreadsheet exists, dimensions are bound, every sketch is `FullyConstrained`, the volume matches, and a changed parameter actually moves the geometry.
+- A sketch with `FullyConstrained == False` is not an error, but it is not finished work either: FreeCAD marks it red in the tree and the geometry is not editable. Constrain it.

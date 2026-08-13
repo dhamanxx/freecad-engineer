@@ -10,6 +10,21 @@ After construction, verify:
 - expected solid count is present
 - bounding dimensions are plausible
 
+## Parametric validation — the part error checks cannot see
+
+Every check above passes on a model that is geometrically right but not parametric and not
+editable. These four do not, and they are what `gate()` in `prelude.md` enforces:
+
+- `doc.getObject("Parameters")` is not `None` — the spreadsheet exists
+- every feature carrying a driving dimension has a non-empty `ExpressionEngine`
+- every `Sketcher::SketchObject` has `FullyConstrained == True`
+  (`False` is what paints the red marker in the tree — see `common-pitfalls.md` #12)
+- changing one alias in `Parameters`, recomputing, and observing the shape change — then
+  restoring it. Nothing else proves the model is parametric; see `common-pitfalls.md` #13.
+
+Run `gate(doc, body, driver="<alias>", expected_volume=<value>)` and require `[]`. Do not export
+and do not report success on any other result.
+
 ## Recovery procedure
 
 If an operation fails:

@@ -164,7 +164,7 @@ construction/inspection.
   }
 }
 ```
-`code` is a single Python source string (use `\n` for newlines). See `freecad-recipes.md` for
+`code` is a single Python source string (use `\n` for newlines). See `prelude.md` for
 recipe-sized snippets meant to be dropped straight into this argument.
 
 ### `execute_code_async`
@@ -276,7 +276,7 @@ multiple coupled steps, expression/parameter-driven construction, sketch geometr
 back computed values inside the same script. When in doubt and the change is more than one
 property on one object, prefer `execute_code`.
 
-For ready-to-use code snippets, see `freecad-recipes.md`. For a full worked example that chains
+For ready-to-use code snippets, see `prelude.md`. For a full worked example that chains
 both tool styles end to end, see `../workflows/golden-path-simple-part.md`.
 
 

@@ -9,12 +9,15 @@ Do NOT invent FreeCAD API calls.
 Use the patterns in this file when possible.
 
 When to use this file vs. the cookbook:
-- For the SIMPLEST case — one plate with a hole or two, no live constraints —
-  copy `recipe:canonical-parametric-part` from `freecad-recipes.md` and change
-  only the numbers. It is a single verified script; do not re-derive it here.
-- Use THIS file when you need real sketch constraints, named/expression-driven
-  dimensions, multiple/parametric hole positions, or failure recovery — the
-  patterns below are the canonical, verified FreeCAD 1.1 API for those.
+- **Default to the cookbook.** `references/prelude.md` builds any polygonal or
+  rectangular profile with any number of holes, fully constrained and driven by
+  the `Parameters` spreadsheet, without you writing a single constraint call.
+  Start there for every part.
+- Use THIS file only for what the prelude does not cover — fillets, chamfers,
+  arcs, revolutions, features driven off a face, and failure recovery. It is
+  raw API reference, so treat every snippet as something to verify live before
+  trusting it, and prefer adding a verified helper to the prelude over pasting
+  constraint calls into a part script (see "Adding a new helper" there).
 
 Preferred architecture:
 

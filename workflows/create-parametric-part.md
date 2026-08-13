@@ -202,6 +202,10 @@ Do not report success until:
 - expected solid count is present
 - parametric relationships are preserved
 - no failed recovery objects remain
+- `gate(doc, body, driver="<alias>", expected_volume=<value>)` from `references/prelude.md`
+  returned `[]`. This is not optional and not replaceable by reading the checks above: it is the
+  only step that proves the `Parameters` spreadsheet exists, that dimensions are bound to it, that
+  every sketch is fully constrained, and that changing a parameter actually moves the geometry.
 
 ---
 

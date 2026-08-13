@@ -108,7 +108,7 @@ print("volume:", round(body.Shape.Volume, 3))
 ```
 
 If the very first step of a task needs a document, create it instead of fetching:
-`doc = App.newDocument("Part1")` (see `recipe:new-document-body` in `freecad-recipes.md`).
+`doc = App.newDocument("Part1")` (see "The cookbook" in `prelude.md`).
 
 ## When a call fails — introspect, do not guess
 
@@ -135,5 +135,5 @@ list and tells you nothing.
 - [ ] `print()` for every value you need to verify.
 - [ ] `include_screenshot=false` if nothing visible changed (inspection/compute only).
 
-For ready-made code for each modeling step, see `freecad-recipes.md`. For a full worked example,
+For ready-made code for each modeling step, see `prelude.md`. For a full worked example,
 see `../workflows/golden-path-simple-part.md`.
